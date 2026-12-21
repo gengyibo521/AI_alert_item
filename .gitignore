@@ -1,0 +1,30 @@
+# Local credentials and IDE files
+.env
+.env.*
+!.env.example
+.idea/
+.vscode/
+.claude/
+*.key
+*.pem
+*.jks
+*.p12
+
+# Dependencies and build output
+node_modules/
+target/
+dist/
+__pycache__/
+*.pyc
+*.class
+*.jar
+
+# Private runtime data
+uploads/
+logs/
+*.log
+*.mp4
+*.avi
+*.wav
+*.mp3
+*.m4a

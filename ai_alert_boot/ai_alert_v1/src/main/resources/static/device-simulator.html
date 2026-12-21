@@ -1,0 +1,762 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>硬件设备模拟器</title>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+        
+        body {
+            font-family: 'Microsoft YaHei', Arial, sans-serif;
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            min-height: 100vh;
+            padding: 20px;
+        }
+        
+        .container {
+            max-width: 1200px;
+            margin: 0 auto;
+        }
+        
+        h1 {
+            color: white;
+            text-align: center;
+            margin-bottom: 30px;
+            text-shadow: 2px 2px 4px rgba(0,0,0,0.3);
+        }
+        
+        .card {
+            background: white;
+            border-radius: 10px;
+            padding: 20px;
+            margin-bottom: 20px;
+            box-shadow: 0 4px 6px rgba(0,0,0,0.1);
+        }
+        
+        .card h2 {
+            color: #667eea;
+            margin-bottom: 15px;
+            border-bottom: 2px solid #667eea;
+            padding-bottom: 10px;
+        }
+        
+        .form-group {
+            margin-bottom: 15px;
+        }
+        
+        label {
+            display: block;
+            margin-bottom: 5px;
+            color: #333;
+            font-weight: bold;
+        }
+        
+        input, select {
+            width: 100%;
+            padding: 10px;
+            border: 1px solid #ddd;
+            border-radius: 5px;
+            font-size: 14px;
+        }
+        
+        button {
+            padding: 10px 20px;
+            border: none;
+            border-radius: 5px;
+            cursor: pointer;
+            font-size: 14px;
+            margin-right: 10px;
+            transition: all 0.3s;
+        }
+        
+        .btn-primary {
+            background: #667eea;
+            color: white;
+        }
+        
+        .btn-primary:hover {
+            background: #5568d3;
+        }
+        
+        .btn-success {
+            background: #48bb78;
+            color: white;
+        }
+        
+        .btn-success:hover {
+            background: #38a169;
+        }
+        
+        .btn-danger {
+            background: #f56565;
+            color: white;
+        }
+        
+        .btn-danger:hover {
+            background: #e53e3e;
+        }
+        
+        .status-indicator {
+            display: inline-block;
+            width: 12px;
+            height: 12px;
+            border-radius: 50%;
+            margin-right: 8px;
+        }
+        
+        .status-online {
+            background: #48bb78;
+        }
+        
+        .status-offline {
+            background: #f56565;
+        }
+        
+        .result-box {
+            background: #f7fafc;
+            border: 1px solid #e2e8f0;
+            border-radius: 5px;
+            padding: 15px;
+            margin-top: 15px;
+            max-height: 300px;
+            overflow-y: auto;
+        }
+        
+        .result-box pre {
+            white-space: pre-wrap;
+            word-wrap: break-word;
+        }
+        
+        video {
+            width: 100%;
+            max-width: 640px;
+            border-radius: 5px;
+            background: #000;
+        }
+        
+        canvas {
+            width: 100%;
+            height: 100px;
+            border: 1px solid #ddd;
+            border-radius: 5px;
+            background: #f7fafc;
+        }
+        
+        .log-entry {
+            padding: 5px;
+            margin: 5px 0;
+            border-left: 3px solid #667eea;
+            padding-left: 10px;
+            background: #f7fafc;
+        }
+        
+        .grid-2 {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 15px;
+        }
+        
+        @media (max-width: 768px) {
+            .grid-2 {
+                grid-template-columns: 1fr;
+            }
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <h1>🎯 校园AI预警系统 - 硬件设备模拟器</h1>
+        
+        <!-- 模块1：设备配置 -->
+        <div class="card">
+            <h2>📱 模块1：设备配置</h2>
+            <div class="grid-2">
+                <div class="form-group">
+                    <label>设备编号</label>
+                    <input type="text" id="deviceCode" placeholder="例如：DEV001" value="DEV001">
+                </div>
+                <div class="form-group">
+                    <label>设备类型</label>
+                    <select id="deviceType">
+                        <option value="1">麦克风</option>
+                        <option value="2">摄像头</option>
+                        <option value="3">一体机</option>
+                    </select>
+                </div>
+            </div>
+            <div class="form-group">
+                <label>设备位置</label>
+                <input type="text" id="location" placeholder="例如：教学楼A区3楼走廊" value="教学楼A区3楼走廊">
+            </div>
+            <button class="btn-primary" onclick="saveConfig()">💾 保存配置</button>
+            
+            <div style="margin-top: 15px;">
+                <strong>WebSocket连接状态：</strong>
+                <span class="status-indicator status-offline" id="wsStatus"></span>
+                <span id="wsStatusText">未连接</span>
+            </div>
+            <div style="margin-top: 10px;">
+                <button class="btn-success" onclick="connectWebSocket()">🔗 连接</button>
+                <button class="btn-danger" onclick="disconnectWebSocket()">❌ 断开</button>
+            </div>
+        </div>
+        
+        <!-- 模块2：音频采集 -->
+        <div class="card">
+            <h2>🎤 模块2：音频采集与上传</h2>
+            <button class="btn-success" id="startRecordBtn" onclick="startRecording()">🔴 开始录音</button>
+            <button class="btn-danger" id="stopRecordBtn" onclick="stopRecording()" disabled>⏹ 停止录音</button>
+            <button class="btn-primary" onclick="previewAudio()">▶ 播放预览</button>
+            <button class="btn-primary" onclick="uploadAudio()">📤 上传并AI识别</button>
+            
+            <div style="margin-top: 15px;">
+                <label>录音时长：<span id="recordDuration">0</span> 秒</label>
+            </div>
+            
+            <div style="margin-top: 15px;">
+                <canvas id="audioWaveform"></canvas>
+            </div>
+            
+            <div class="result-box" id="audioResult" style="display:none;">
+                <h3>AI识别结果：</h3>
+                <pre id="audioResultContent"></pre>
+            </div>
+        </div>
+        
+        <!-- 模块3：视频采集 -->
+        <div class="card">
+            <h2>📹 模块3：视频采集与上传</h2>
+            <video id="videoPreview" autoplay playsinline></video>
+            
+            <div style="margin-top: 15px;">
+                <button class="btn-success" id="startVideoBtn" onclick="startVideoRecording()">🔴 开始录像</button>
+                <button class="btn-danger" id="stopVideoBtn" onclick="stopVideoRecording()" disabled>⏹ 停止录像</button>
+                <button class="btn-primary" onclick="uploadVideo('recognize')">📤 上传并AI识别</button>
+            </div>
+            
+            <div style="margin-top: 15px;">
+                <label>录像时长：<span id="videoDuration">0</span> 秒</label>
+            </div>
+            
+            <div class="result-box" id="videoResult" style="display:none;">
+                <h3>AI识别结果：</h3>
+                <pre id="videoResultContent"></pre>
+            </div>
+        </div>
+        
+        <!-- 模块5：WebSocket消息日志 -->
+        <div class="card">
+            <h2>📨 模块5：WebSocket消息日志</h2>
+            <div class="result-box" id="wsLog" style="max-height: 400px;">
+                <p style="color: #999;">等待接收消息...</p>
+            </div>
+        </div>
+    </div>
+    
+    <script>
+        // ==================== 全局变量 ====================
+        let mediaRecorder = null;
+        let audioChunks = [];
+        let videoChunks = [];
+        let recordedAudioBlob = null;
+        let recordedVideoBlob = null;
+        let recordTimer = null;
+        let videoTimer = null;
+        let recordSeconds = 0;
+        let videoSeconds = 0;
+        let ws = null;
+        let videoStream = null;
+        let videoMediaRecorder = null;
+        
+        const API_BASE = 'http://localhost:8080';
+        
+        // ==================== 模块1：设备配置 ====================
+        function saveConfig() {
+            const config = {
+                deviceCode: document.getElementById('deviceCode').value,
+                deviceType: document.getElementById('deviceType').value,
+                location: document.getElementById('location').value
+            };
+            localStorage.setItem('deviceConfig', JSON.stringify(config));
+            alert('配置已保存！');
+        }
+        
+        function loadConfig() {
+            const config = localStorage.getItem('deviceConfig');
+            if (config) {
+                const data = JSON.parse(config);
+                document.getElementById('deviceCode').value = data.deviceCode || 'DEV001';
+                document.getElementById('deviceType').value = data.deviceType || '1';
+                document.getElementById('location').value = data.location || '';
+            }
+        }
+        
+        // ==================== WebSocket连接 ====================
+        function connectWebSocket() {
+            const deviceCode = document.getElementById('deviceCode').value;
+            if (!deviceCode) {
+                alert('请先设置设备编号！');
+                return;
+            }
+            
+            const wsUrl = `ws://localhost:8080/ws/device/${deviceCode}`;
+            ws = new WebSocket(wsUrl);
+            
+            ws.onopen = function() {
+                updateWsStatus(true);
+                addWsLog('WebSocket连接成功', 'success');
+            };
+            
+            ws.onmessage = function(event) {
+                const message = JSON.parse(event.data);
+                addWsLog(`收到消息: ${JSON.stringify(message, null, 2)}`, 'info');
+                
+                // 处理不同类型的消息
+                if (message.type === 'INTERVENTION') {
+                    handleIntervention(message);
+                } else if (message.type === 'START_RECORDING') {
+                    handleStartRecording(message);
+                }
+            };
+            
+            ws.onerror = function(error) {
+                console.error('WebSocket错误:', error);
+                addWsLog('WebSocket连接错误', 'error');
+            };
+            
+            ws.onclose = function() {
+                updateWsStatus(false);
+                addWsLog('WebSocket连接关闭', 'warning');
+            };
+        }
+        
+        function disconnectWebSocket() {
+            if (ws) {
+                ws.close();
+                ws = null;
+            }
+        }
+        
+        function updateWsStatus(connected) {
+            const indicator = document.getElementById('wsStatus');
+            const text = document.getElementById('wsStatusText');
+            
+            if (connected) {
+                indicator.className = 'status-indicator status-online';
+                text.textContent = '已连接';
+            } else {
+                indicator.className = 'status-indicator status-offline';
+                text.textContent = '未连接';
+            }
+        }
+        
+        function addWsLog(message, type) {
+            const logDiv = document.getElementById('wsLog');
+            const timestamp = new Date().toLocaleTimeString();
+            const entry = document.createElement('div');
+            entry.className = 'log-entry';
+            entry.innerHTML = `<strong>[${timestamp}]</strong> ${message}`;
+            logDiv.insertBefore(entry, logDiv.firstChild);
+        }
+        
+        function handleIntervention(message) {
+            alert(`收到远程干预指令！\n操作人：${message.operatorName}\n时长：${message.duration}秒`);
+            
+            // 自动播放音频
+            const audioUrl = API_BASE + message.audioFilePath;
+            const audio = new Audio(audioUrl);
+            audio.play();
+        }
+        
+        async function handleStartRecording(message) {
+            const eventId = message.eventId;
+            const eventNo = message.eventNo;
+            const duration = message.duration || 15;
+            
+            addWsLog(`📹 收到录制指令！事件: ${eventNo}, 时长: ${duration}秒`, 'success');
+            
+            // 显示提示
+            alert(`⚠️ 检测到霸凌事件！\n\n事件编号: ${eventNo}\n开始自动录制视频...\n录制时长: ${duration}秒`);
+            
+            try {
+                // 自动启动摄像头录制
+                await autoRecordVideo(duration, eventNo);
+            } catch (error) {
+                addWsLog(`❌ 自动录制失败: ${error.message}`, 'error');
+                alert('自动录制失败: ' + error.message);
+            }
+        }
+        
+        async function autoRecordVideo(duration, eventNo) {
+            addWsLog('🎥 正在启动摄像头...', 'info');
+            
+            try {
+                // 获取摄像头权限
+                const stream = await navigator.mediaDevices.getUserMedia({ 
+                    video: true, 
+                    audio: true 
+                });
+                
+                addWsLog('✅ 摄像头已启动，开始录制...', 'success');
+                
+                // 创建 MediaRecorder
+                let options = { mimeType: 'video/webm' };
+                if (MediaRecorder.isTypeSupported('video/mp4')) {
+                    options = { mimeType: 'video/mp4' };
+                }
+                
+                const mediaRecorder = new MediaRecorder(stream, options);
+                const chunks = [];
+                
+                mediaRecorder.ondataavailable = (e) => {
+                    chunks.push(e.data);
+                };
+                
+                mediaRecorder.onstop = async () => {
+                    // 停止所有轨道
+                    stream.getTracks().forEach(track => track.stop());
+                    
+                    addWsLog('📤 正在上传视频...', 'info');
+                    
+                    // 创建 Blob
+                    const videoBlob = new Blob(chunks, { type: 'video/webm' });
+                    
+                    // 上传视频
+                    await uploadAutoRecordedVideo(videoBlob, eventNo, duration);
+                };
+                
+                // 开始录制
+                mediaRecorder.start();
+                
+                // 显示录制状态
+                showRecordingStatus(duration);
+                
+                // 定时停止
+                setTimeout(() => {
+                    if (mediaRecorder.state === 'recording') {
+                        mediaRecorder.stop();
+                        addWsLog('✅ 录制完成', 'success');
+                    }
+                }, duration * 1000);
+                
+            } catch (error) {
+                addWsLog(`❌ 录制失败: ${error.message}`, 'error');
+                throw error;
+            }
+        }
+        
+        function showRecordingStatus(duration) {
+            // 创建或更新录制状态显示
+            let statusDiv = document.getElementById('autoRecordingStatus');
+            if (!statusDiv) {
+                statusDiv = document.createElement('div');
+                statusDiv.id = 'autoRecordingStatus';
+                statusDiv.style.cssText = `
+                    position: fixed;
+                    top: 20px;
+                    right: 20px;
+                    background: #f56565;
+                    color: white;
+                    padding: 20px;
+                    border-radius: 10px;
+                    box-shadow: 0 4px 6px rgba(0,0,0,0.3);
+                    z-index: 9999;
+                    min-width: 200px;
+                `;
+                document.body.appendChild(statusDiv);
+            }
+            
+            let remaining = duration;
+            statusDiv.innerHTML = `
+                <div style="font-size: 18px; font-weight: bold; margin-bottom: 10px;">
+                    🔴 正在录制...
+                </div>
+                <div style="font-size: 24px; text-align: center;" id="countdown">
+                    ${remaining}秒
+                </div>
+            `;
+            
+            const countdownInterval = setInterval(() => {
+                remaining--;
+                const countdownEl = document.getElementById('countdown');
+                if (countdownEl) {
+                    countdownEl.textContent = `${remaining}秒`;
+                }
+                
+                if (remaining <= 0) {
+                    clearInterval(countdownInterval);
+                    setTimeout(() => {
+                        if (statusDiv && statusDiv.parentNode) {
+                            statusDiv.parentNode.removeChild(statusDiv);
+                        }
+                    }, 1000);
+                }
+            }, 1000);
+        }
+        
+        async function uploadAutoRecordedVideo(videoBlob, eventNo, duration) {
+            const deviceCode = document.getElementById('deviceCode').value;
+            
+            const formData = new FormData();
+            formData.append('eventNo', eventNo);
+            formData.append('videoFile', videoBlob, `auto_record_${eventNo}.webm`);
+            formData.append('duration', duration);
+            
+            try {
+                const response = await fetch(`${API_BASE}/api/device/video/upload`, {
+                    method: 'POST',
+                    body: formData
+                });
+                
+                const result = await response.json();
+                
+                if (result.code === 200) {
+                    addWsLog(`✅ 视频上传成功！证据ID: ${result.data.evidenceId}`, 'success');
+                    alert('✅ 视频已上传成功！\n\n人脸识别正在后台进行...');
+                } else {
+                    addWsLog(`❌ 视频上传失败: ${result.message}`, 'error');
+                    alert('视频上传失败: ' + result.message);
+                }
+            } catch (error) {
+                addWsLog(`❌ 上传失败: ${error.message}`, 'error');
+                alert('上传失败: ' + error.message);
+            }
+        }
+        
+        // ==================== 模块2：音频采集 ====================
+        async function startRecording() {
+            try {
+                const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+                
+                // 尝试使用更好的音频格式
+                let options = { mimeType: 'audio/webm' };
+                if (MediaRecorder.isTypeSupported('audio/mp4')) {
+                    options = { mimeType: 'audio/mp4' };
+                } else if (MediaRecorder.isTypeSupported('audio/ogg')) {
+                    options = { mimeType: 'audio/ogg' };
+                }
+                
+                mediaRecorder = new MediaRecorder(stream, options);
+                audioChunks = [];
+                
+                mediaRecorder.ondataavailable = function(event) {
+                    audioChunks.push(event.data);
+                };
+                
+                mediaRecorder.onstop = function() {
+                    recordedAudioBlob = new Blob(audioChunks, { type: 'audio/webm' });
+                };
+                
+                mediaRecorder.start();
+                
+                document.getElementById('startRecordBtn').disabled = true;
+                document.getElementById('stopRecordBtn').disabled = false;
+                
+                // 计时器
+                recordSeconds = 0;
+                recordTimer = setInterval(() => {
+                    recordSeconds++;
+                    document.getElementById('recordDuration').textContent = recordSeconds;
+                }, 1000);
+                
+                // 绘制波形（简化版）
+                drawWaveform();
+                
+            } catch (error) {
+                alert('无法访问麦克风：' + error.message);
+            }
+        }
+        
+        function stopRecording() {
+            if (mediaRecorder && mediaRecorder.state !== 'inactive') {
+                mediaRecorder.stop();
+                
+                document.getElementById('startRecordBtn').disabled = false;
+                document.getElementById('stopRecordBtn').disabled = true;
+                
+                clearInterval(recordTimer);
+            }
+        }
+        
+        function previewAudio() {
+            if (recordedAudioBlob) {
+                const url = URL.createObjectURL(recordedAudioBlob);
+                const audio = new Audio(url);
+                audio.play();
+            } else {
+                alert('请先录制音频！');
+            }
+        }
+        
+        async function uploadAudio() {
+            if (!recordedAudioBlob) {
+                alert('请先录制音频！');
+                return;
+            }
+            
+            const deviceCode = document.getElementById('deviceCode').value;
+            const location = document.getElementById('location').value;
+            
+            const formData = new FormData();
+            formData.append('deviceCode', deviceCode);
+            formData.append('audioFile', recordedAudioBlob, 'recording.webm');
+            formData.append('duration', recordSeconds);
+            formData.append('location', location);
+            
+            try {
+                const response = await fetch(`${API_BASE}/api/device/audio/upload`, {
+                    method: 'POST',
+                    mode: 'cors',  // 明确指定CORS模式
+                    credentials: 'same-origin',
+                    body: formData
+                });
+                
+                const result = await response.json();
+                
+                const resultBox = document.getElementById('audioResult');
+                const resultContent = document.getElementById('audioResultContent');
+                resultBox.style.display = 'block';
+                resultContent.textContent = JSON.stringify(result, null, 2);
+                
+            } catch (error) {
+                alert('上传失败：' + error.message);
+            }
+        }
+        
+        function drawWaveform() {
+            const canvas = document.getElementById('audioWaveform');
+            const ctx = canvas.getContext('2d');
+            canvas.width = canvas.offsetWidth;
+            canvas.height = canvas.offsetHeight;
+            
+            function draw() {
+                ctx.clearRect(0, 0, canvas.width, canvas.height);
+                ctx.beginPath();
+                ctx.moveTo(0, canvas.height / 2);
+                
+                for (let i = 0; i < canvas.width; i++) {
+                    const amplitude = Math.random() * 30;
+                    ctx.lineTo(i, canvas.height / 2 + Math.sin(i * 0.1) * amplitude);
+                }
+                
+                ctx.strokeStyle = '#667eea';
+                ctx.lineWidth = 2;
+                ctx.stroke();
+                
+                if (mediaRecorder && mediaRecorder.state === 'recording') {
+                    requestAnimationFrame(draw);
+                }
+            }
+            
+            draw();
+        }
+        
+        // ==================== 模块3：视频采集 ====================
+        async function startVideoRecording() {
+            try {
+                videoStream = await navigator.mediaDevices.getUserMedia({ 
+                    video: true, 
+                    audio: true 
+                });
+                
+                const videoPreview = document.getElementById('videoPreview');
+                videoPreview.srcObject = videoStream;
+                
+                // 尝试使用更好的视频格式
+                let options = { mimeType: 'video/webm' };
+                if (MediaRecorder.isTypeSupported('video/mp4')) {
+                    options = { mimeType: 'video/mp4' };
+                }
+                
+                videoMediaRecorder = new MediaRecorder(videoStream, options);
+                videoChunks = [];
+                
+                videoMediaRecorder.ondataavailable = function(event) {
+                    videoChunks.push(event.data);
+                };
+                
+                videoMediaRecorder.onstop = function() {
+                    recordedVideoBlob = new Blob(videoChunks, { type: 'video/webm' });
+                };
+                
+                videoMediaRecorder.start();
+                
+                document.getElementById('startVideoBtn').disabled = true;
+                document.getElementById('stopVideoBtn').disabled = false;
+                
+                // 计时器
+                videoSeconds = 0;
+                videoTimer = setInterval(() => {
+                    videoSeconds++;
+                    document.getElementById('videoDuration').textContent = videoSeconds;
+                }, 1000);
+                
+            } catch (error) {
+                alert('无法访问摄像头：' + error.message);
+            }
+        }
+        
+        function stopVideoRecording() {
+            if (videoMediaRecorder && videoMediaRecorder.state !== 'inactive') {
+                videoMediaRecorder.stop();
+                
+                videoStream.getTracks().forEach(track => track.stop());
+                
+                document.getElementById('startVideoBtn').disabled = false;
+                document.getElementById('stopVideoBtn').disabled = true;
+                
+                clearInterval(videoTimer);
+            }
+        }
+        
+        async function uploadVideo(mode) {
+            if (!recordedVideoBlob) {
+                alert('请先录制视频！');
+                return;
+            }
+            
+            const deviceCode = document.getElementById('deviceCode').value;
+            const location = document.getElementById('location').value;
+            
+            const formData = new FormData();
+            formData.append('deviceCode', deviceCode);
+            formData.append('videoFile', recordedVideoBlob, 'recording.webm');
+            formData.append('duration', videoSeconds);
+            formData.append('location', location);
+            
+            const url = mode === 'recognize' 
+                ? `${API_BASE}/api/device/video/recognize`
+                : `${API_BASE}/api/device/video/upload`;
+            
+            try {
+                const response = await fetch(url, {
+                    method: 'POST',
+                    mode: 'cors',  // 明确指定CORS模式
+                    credentials: 'same-origin',
+                    body: formData
+                });
+                
+                const result = await response.json();
+                
+                const resultBox = document.getElementById('videoResult');
+                const resultContent = document.getElementById('videoResultContent');
+                resultBox.style.display = 'block';
+                resultContent.textContent = JSON.stringify(result, null, 2);
+                
+            } catch (error) {
+                alert('上传失败：' + error.message);
+            }
+        }
+        
+        // ==================== 初始化 ====================
+        window.onload = function() {
+            loadConfig();
+        };
+    </script>
+</body>
+</html>
